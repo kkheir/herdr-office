@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent HQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --floor: #eef1f4; --hover: #e2e7ec; --wall: #26313d; --ink: #1b232c; --muted: #66717e; --soft: #cbd2da;
+    --panel: #ffffff; --wood: #cfae80; --wood-dark: #a98757; --chair: #3a4350; --term: #12171d;
+    --work: #139c55; --done: #2e66f0; --idle: #9aa4af; --error: #e0453f;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --floor: #161b21; --hover: #1f262e; --wall: #8a96a3; --ink: #e8edf2; --muted: #9aa5b1; --soft: #2c343e;
+      --panel: #1d232a; --wood: #8e7350; --wood-dark: #6e583c; --chair: #57606c; --term: #0d1115;
+      --work: #2fbf71; --done: #5b8cff; --idle: #7d8894; --error: #f06560;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--floor); color: var(--ink);
+    font: 14px/1.45 Geist, ui-sans-serif, system-ui, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--done); outline-offset: 2px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 18px 24px 16px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); }
+  .legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; flex: none; }
+  #conn { margin-left: auto; color: var(--muted); font-size: 13px; }
+  #conn.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--work); margin-right: 6px; vertical-align: 1px; }
+
+  /* the floor plan: every room is walled in by the same ink line */
+  #floor { padding: 0 24px 40px; }
+  .plan { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 820px), 1fr));
+    border-top: 2px solid var(--wall); border-left: 2px solid var(--wall); }
+  .room { display: grid; grid-template-columns: 150px 1fr; min-height: 150px;
+    border-right: 2px solid var(--wall); border-bottom: 2px solid var(--wall); }
+  .room.wide { grid-column: 1 / -1; }
+  .room.lead { grid-column: 1 / -1; grid-template-columns: 150px 1fr 1fr; }
+  .plate { padding: 14px 12px 12px 16px; border-right: 1px solid var(--soft); }
+  .plate h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; line-height: 1.25; }
+  .plate p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
+  .plate .mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .plate .mini .dot { margin: 0; width: 7px; height: 7px; }
+  .desks { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; padding: 8px; }
+
+  .desk { all: unset; box-sizing: border-box; cursor: pointer; width: 320px; display: grid; grid-template-columns: 136px 1fr;
+    gap: 10px; align-items: center; padding: 8px 12px 8px 4px; border-radius: 10px; }
+  .desk:hover { background: var(--hover); }
+  .desk:focus-visible { outline: 2px solid var(--done); outline-offset: 0; }
+  .desk.sel { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .desk svg { display: block; width: 100%; height: auto; }
+  .desk .txt { min-width: 0; }
+  .row1 { display: flex; align-items: baseline; gap: 6px; }
+  .row1 b { font-weight: 600; font-size: 16px; }
+  .row1 .since { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .state { font-size: 13.5px; font-weight: 500; }
+  .task { font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* leadership */
+  .office { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; padding: 12px 16px; min-width: 0; }
+  .office + .office { border-left: 1px solid var(--soft); }
+  .office .who { all: unset; display: block; cursor: pointer; border-radius: 10px; }
+  .office .who svg { display: block; width: 100%; height: auto; }
+  .office h3 { margin: 6px 0 2px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .office .meta { color: var(--muted); font-size: 13px; }
+  .office .meta b { color: var(--ink); font-weight: 600; }
+  .inbox { list-style: none; margin: 8px 0 0; padding: 0; max-height: 132px; overflow-y: auto; }
+  .inbox button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 14px 64px 120px 1fr;
+    align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+  .inbox button:hover, .inbox button:focus-visible { background: var(--hover); }
+  .inbox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inbox .r { color: var(--muted); }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; color: #fff; }
+  .empty { color: var(--muted); padding: 48px; text-align: center; }
+
+  /* drawer */
+  #drawer { position: fixed; inset: 0 0 0 auto; width: min(580px, 100vw); z-index: 10; background: var(--panel);
+    border-left: 2px solid var(--wall); display: flex; flex-direction: column; transform: translateX(105%); transition: transform .22s ease; }
+  #drawer.open { transform: none; }
+  .dh { display: grid; grid-template-columns: 92px 1fr auto; gap: 14px; padding: 18px 18px 12px; }
+  .dh h3 { margin: 4px 0 2px; font-size: 20px; font-weight: 600; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; }
+  .dtask { margin-top: 6px; font-weight: 500; overflow-wrap: anywhere; }
+  .dmsg, .dcwd { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .x { all: unset; cursor: pointer; font-size: 22px; line-height: 1; padding: 2px 6px; color: var(--muted); border-radius: 6px; }
+  .x:hover { background: var(--hover); color: var(--ink); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 18px 12px; align-items: center; }
+  .btn { font-weight: 600; font-size: 13.5px; padding: 8px 14px; border-radius: 8px; border: 1.5px solid var(--soft); background: transparent; cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .btn.stop { color: var(--error); border-color: color-mix(in srgb, var(--error) 45%, transparent); }
+  .btn.stop:hover { border-color: var(--error); }
+  .btn.res { color: var(--work); border-color: color-mix(in srgb, var(--work) 45%, transparent); }
+  .btn.res:hover { border-color: var(--work); }
+  #drawer.view .acts .btn, #drawer.view .say { display: none; }
+  label.role { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  label.role select { font: inherit; color: var(--ink); background: var(--panel); padding: 7px 10px; border-radius: 8px; border: 1.5px solid var(--soft); }
+  .say { display: flex; gap: 8px; padding: 0 18px 10px; }
+  .say textarea { flex: 1; font: inherit; color: var(--ink); background: var(--floor); padding: 8px 10px; border-radius: 8px; border: 1.5px solid var(--soft); resize: vertical; min-height: 40px; }
+  #note { padding: 0 18px 10px; font-size: 13px; color: var(--muted); min-height: 1.45em; overflow-wrap: anywhere; }
+  #screen { flex: 1; margin: 0 18px 18px; padding: 12px 14px; overflow: auto; background: var(--term); color: #dfe6ec; border-radius: 10px;
+    font: 12px/1.4 "Geist Mono", ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* people */
+  .working .hand-l { animation: type .28s infinite alternate; }
+  .working .hand-r { animation: type .28s .14s infinite alternate; }
+  @keyframes type { to { transform: translateY(-3px); } }
+  .glow { opacity: 0; }
+  .working .glow { animation: glow 1.6s infinite alternate; }
+  @keyframes glow { from { opacity: .10; } to { opacity: .28; } }
+  .eyes { transform-box: fill-box; transform-origin: center; animation: blink 4s infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  .zzz text { animation: zz 2.4s infinite; opacity: 0; }
+  .zzz text:nth-child(2) { animation-delay: .8s; } .zzz text:nth-child(3) { animation-delay: 1.6s; }
+  @keyframes zz { 0% { opacity: 0; transform: translate(0,0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px,-14px); } }
+  .steam { animation: steam 2s infinite; }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(2px); } 50% { opacity: .7; } 100% { opacity: 0; transform: translateY(-6px); } }
+
+  @media (max-width: 720px) {
+    header, #floor { padding-left: 16px; padding-right: 16px; }
+    .room, .room.lead { grid-template-columns: 1fr; }
+    .plate { border-right: 0; border-bottom: 1px solid var(--soft); }
+    .office + .office { border-left: 0; border-top: 1px solid var(--soft); }
+    .desk { width: 100%; }
+    .inbox button { grid-template-columns: 14px 64px 1fr; } .inbox .r { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent HQ</h1>
+  <div class="legend" id="stats"></div>
+  <div id="conn">Connecting</div>
+</header>
+<main id="floor"><div class="empty">Waiting for agents…</div></main>
+
+<aside id="drawer" aria-label="Agent details">
+  <div class="dh">
+    <div id="dFace"></div>
+    <div style="min-width:0">
+      <h3><span id="dName"></span><span class="pill" id="dBadge"></span></h3>
+      <div class="facts" id="dFacts"></div>
+      <div class="dtask" id="dTask"></div>
+      <div class="dmsg" id="dMsg"></div>
+      <div class="dcwd" id="dCwd"></div>
+    </div>
+    <button class="x" id="dClose" aria-label="Close">×</button>
+  </div>
+  <div class="acts">
+    <button class="btn primary" data-act="show" title="Switch Herdr to this agent's tab">Open in Herdr</button>
+    <button class="btn stop" data-act="stop" title="Press the agent's stop key">Stop</button>
+    <button class="btn res" data-act="resume" title='Send "continue"'>Resume</button>
+    <label class="role">Role
+      <select id="dRoleSel"><option value="">Staff</option><option value="cto">CTO</option></select>
+    </label>
+  </div>
+  <div class="say">
+    <textarea id="dText" placeholder="Message this agent (Ctrl+Enter sends)"></textarea>
+    <button class="btn" data-act="send">Send</button>
+  </div>
+  <div id="note" role="status"></div>
+  <pre id="screen" aria-label="Live terminal screen"></pre>
+</aside>
+
+<script>
+const COLORS = { working: 'var(--work)', done: 'var(--done)', idle: 'var(--idle)', error: 'var(--error)' };
+const LABEL = { working: 'Working', done: 'Needs you', idle: 'Idle', error: 'Error' };
+const NAMES = ['Maya','Omar','Lena','Karim','Sofia','Rami','Nadia','Jad','Elena','Hadi','Yara','Leo','Rana','Samir',
+  'Zoe','Tarek','Lina','Adam','Mira','Fadi','Nour','Ziad','Clara','Bilal','Ines','Hugo','Dana','Rayan','Aya','Theo'];
+const SKIN = ['#f2d0b1','#e0ac84','#c68a5e','#9c6640','#6f4529','#f6dcc6'];
+const HAIR = ['#2a1d15','#5a3a22','#a0662f','#d9b26a','#1c1c1c','#7b2f1e','#8c8c8c'];
+const SHIRT = ['#3b6fb6','#c0504d','#4e9a6b','#8064a2','#e08a2c','#2e8b8b','#5c5c66','#b5487a'];
+const ROLE = { 'claude-code': 'Claude Code engineer', 'kimi-code': 'Kimi engineer', codex: 'Codex engineer' };
+
+const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const pick = (arr, h, salt) => arr[(h >>> salt) % arr.length];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = id => document.getElementById(id);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+let agents = [], byId = {}, names = {}, selected = null;
+
+// Unique names; older terminals keep theirs when new ones arrive.
+function assignNames() {
+  const taken = new Set();
+  for (const a of [...agents].sort((x, y) => x.id.localeCompare(y.id))) {
+    let i = hash(a.id + a.repo) % NAMES.length, n = NAMES[i];
+    for (let k = 1; taken.has(n); k++) n = k < NAMES.length ? NAMES[(i + k) % NAMES.length] : `${NAMES[i]} ${k}`;
+    taken.add(names[a.id] = n);
+  }
+}
+function person(a) {
+  const h = hash(a.id + a.repo);
+  return { name: names[a.id], skin: pick(SKIN, h, 3), hair: pick(HAIR, h, 6), shirt: pick(SHIRT, h, 9), style: (h >>> 12) % 4 };
+}
+const roleOf = a => a.role === 'cto' ? 'CTO' : (ROLE[a.agent] || a.agent);
+
+function hairPath(style) {
+  return [
+    'M66 46 Q66 30 80 30 Q94 30 94 46 Q90 38 80 38 Q70 38 66 46Z',
+    'M65 50 Q63 29 80 29 Q97 29 95 50 L95 62 Q92 50 92 44 Q80 36 68 44 Q68 50 65 62Z',
+    'M67 44 Q68 31 80 31 Q92 31 93 44 Q86 35 74 37 Q70 39 67 44Z',
+    'M66 45 Q64 27 80 28 Q96 27 94 45 Q92 33 80 34 Q68 33 66 45Z M72 29 q8 -8 16 0',
+  ][style];
+}
+
+function deskSvg(s, p, { tie = false } = {}) {
+  const awake = s !== 'idle';
+  const mouth = s === 'error' ? 'M75 57 Q80 53 85 57' : s === 'done' ? 'M74 54 Q80 60 86 54' : 'M76 55 Q80 57 84 55';
+  const eyes = awake
+    ? `<g class="eyes"><circle cx="75" cy="47" r="1.8" fill="#222"/><circle cx="85" cy="47" r="1.8" fill="#222"/></g>`
+    : `<path d="M72 47 h5 M83 47 h5" stroke="#222" stroke-width="1.6" stroke-linecap="round"/>`;
+  const box = c => `<rect x="104" y="6" width="44" height="22" rx="11" fill="${c}"/><path d="M110 27 l-6 7 l12 -7z" fill="${c}"/>`;
+  const dot = (x, b) => `<circle cx="${x}" cy="17" r="2.4"><animate attributeName="opacity" values="1;.2;1" dur="1s" begin="${b}s" repeatCount="indefinite"/></circle>`;
+  const bubble =
+    s === 'done'  ? `<g>${box('var(--done)')}<path d="M117 17 l5 5 l9 -10" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/></g>` :
+    s === 'error' ? `<g>${box('var(--error)')}<text x="126" y="23" font-size="17" font-weight="800" fill="#fff" text-anchor="middle">!</text></g>` :
+    s === 'idle'  ? `<g class="zzz" fill="var(--muted)" font-weight="700"><text x="98" y="30" font-size="10">z</text><text x="104" y="24" font-size="12">z</text><text x="111" y="17" font-size="14">Z</text></g>` :
+    s === 'working' ? `<g>${box('var(--work)')}<g fill="#fff">${dot(116, 0)}${dot(126, .33)}${dot(136, .66)}</g></g>` : '';
+  return `<svg viewBox="0 0 160 128" aria-hidden="true">
+    <ellipse cx="80" cy="121" rx="66" ry="5" fill="rgba(0,0,0,.10)"/>
+    <rect x="60" y="40" width="40" height="58" rx="9" fill="var(--chair)"/>
+    <g transform="${s === 'idle' ? 'rotate(-8 80 60)' : ''}">
+      <path d="M58 96 Q58 66 80 66 Q102 66 102 96Z" fill="${p.shirt}"/>
+      ${tie ? '<path d="M76 66 L80 72 L84 66Z M78.5 71 L80 90 L81.5 71Z" fill="#fff"/><path d="M79 70 L77.5 86 L80 90 L82.5 86 L81 70Z" fill="#b3262b"/>' : ''}
+      <rect x="76" y="58" width="8" height="9" fill="${p.skin}"/>
+      <circle cx="80" cy="47" r="14" fill="${p.skin}"/>
+      <path d="${hairPath(p.style)}" fill="${p.hair}"/>
+      ${eyes}
+      <path d="${mouth}" stroke="#7a3b2e" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <circle cx="80" cy="50" r="15" fill="#9fd4ff" class="glow"/>
+    </g>
+    <rect x="12" y="96" width="136" height="9" rx="3" fill="var(--wood)"/>
+    <rect x="18" y="105" width="6" height="15" fill="var(--wood-dark)"/><rect x="136" y="105" width="6" height="15" fill="var(--wood-dark)"/>
+    <path d="M60 96 L64 74 H96 L100 96Z" fill="#c9ccd2"/><rect x="56" y="94" width="48" height="3" rx="1.5" fill="#aeb2ba"/>
+    <circle cx="80" cy="84" r="3" fill="#e7e9ec"/>
+    <ellipse class="hand-l" cx="56" cy="94" rx="5" ry="3.5" fill="${p.skin}"/><ellipse class="hand-r" cx="104" cy="94" rx="5" ry="3.5" fill="${p.skin}"/>
+    ${awake ? '' : '<g><rect x="118" y="86" width="10" height="10" rx="2" fill="#fff" stroke="#bbb"/><path class="steam" d="M121 83 q2 -3 0 -6 M125 83 q2 -3 0 -6" stroke="#bbb" fill="none"/></g>'}
+    <rect x="26" y="90" width="18" height="6" rx="1" fill="#6b8f5a"/><path d="M35 90 q-6 -10 0 -14 q6 4 0 14" fill="#7fae63"/>
+    ${bubble}
+  </svg>`;
+}
+
+function ago(ms) {
+  if (!ms) return '';
+  const s = Math.max(0, (Date.now() - ms) / 1000 | 0);
+  return s < 60 ? `${s}s` : s < 3600 ? `${s / 60 | 0}m` : s < 86400 ? `${s / 3600 | 0}h` : `${s / 86400 | 0}d`;
+}
+
+const YOU = { name: 'You', skin: '#e0ac84', hair: '#2a1d15', shirt: '#2c3440', style: 0 };
+
+function deskHtml(a, room) {
+  const p = person(a), c = COLORS[a.state] || 'var(--idle)';
+  return `<button class="desk ${esc(a.state)}${a.id === selected ? ' sel' : ''}" data-id="${esc(a.id)}"
+      title="${esc(`${a.title}\n${a.msg}`.trim())}">
+    ${deskSvg(a.state, p)}
+    <div class="txt">
+      <div class="row1"><b>${esc(p.name)}</b><span class="since" data-since="${a.since || ''}">${ago(a.since)}</span></div>
+      <div class="state" style="color:${c}">${esc(LABEL[a.state] || a.state)}</div>
+      <div class="task">${esc(a.title || 'No task yet')}</div>
+      ${a.repo && a.repo !== room ? `<div class="sub">${esc(a.repo)}</div>` : ''}
+    </div>
+  </button>`;
+}
+
+function execHtml() {
+  const waiting = agents.filter(a => a.state === 'done' || a.state === 'error');
+  const working = agents.filter(a => a.state === 'working').length;
+  const cto = agents.find(a => a.role === 'cto');
+  const ceoState = working ? 'working' : waiting.length ? 'done' : 'idle';
+  const pill = a => `<span class="pill" style="background:${COLORS[a.state] || 'var(--idle)'}">${esc(LABEL[a.state] || a.state)}</span>`;
+  const ctoHtml = cto
+    ? `<button class="who ${esc(cto.state)}" data-id="${esc(cto.id)}" aria-label="Open ${esc(names[cto.id])}">${deskSvg(cto.state, person(cto), { tie: true })}</button>
+       <div><h3>${esc(names[cto.id])} ${pill(cto)}</h3>
+         <div class="meta">CTO, ${esc(ROLE[cto.agent] || cto.agent)} in ${esc(cto.repo)}</div>
+         <div class="dtask">${esc(cto.title || 'No task yet')}</div><div class="dmsg">${esc(cto.msg)}</div></div>`
+    : `<div class="who">${deskSvg('idle', { skin: '#d5d9de', hair: '#c3c8ce', shirt: '#b7bdc4', style: 0 })}</div>
+       <div><h3>CTO chair is empty</h3><div class="meta">Open any agent and set its role to CTO.</div></div>`;
+  return `<div class="plate"><h2>Leadership</h2><p>CEO and CTO</p></div>
+    <div class="office ${ceoState}">
+      <div class="who">${deskSvg(ceoState, YOU, { tie: true })}</div>
+      <div style="min-width:0"><h3>You, CEO</h3>
+        <div class="meta"><b>${working}</b> working and <b>${waiting.length}</b> waiting for you</div>
+        <ul class="inbox">${waiting.sort((x, y) => (y.since || 0) - (x.since || 0)).map(a =>
+          `<li><button data-id="${esc(a.id)}"><i class="dot" style="background:${COLORS[a.state]}"></i><span><b>${esc(names[a.id])}</b></span><span class="r">${esc(a.repo)}</span><span>${esc(a.title || a.msg)}</span></button></li>`).join('')}</ul>
+      </div>
+    </div>
+    <div class="office ${cto ? esc(cto.state) : ''}">${ctoHtml}</div>`;
+}
+
+const plateHtml = (room, list) => `<h2>${esc(room)}</h2><p>${plural(list.length, 'agent')}</p>
+  <div class="mini">${list.map(a => `<i class="dot" title="${esc(names[a.id])}" style="background:${COLORS[a.state] || 'var(--idle)'}"></i>`).join('')}</div>`;
+
+let layoutSig = '', deskCache = {}, execCache = '', roomList = [];
+function render() {
+  const counts = {};
+  for (const a of agents) counts[a.state] = (counts[a.state] || 0) + 1;
+  $('stats').innerHTML = [['working', 'working'], ['done', 'need you'], ['idle', 'idle'], ['error', 'error']].filter(([k]) => counts[k])
+    .map(([k, w]) => `<span><i class="dot" style="background:${COLORS[k]}"></i><b>${counts[k]}</b> ${w}</span>`).join('')
+    + `<span><b>${agents.length}</b> agents</span>`;
+
+  const floor = $('floor');
+  const staff = agents.filter(a => a.role !== 'cto');
+  const rooms = {};
+  for (const a of staff) (rooms[a.space || a.repo] ||= []).push(a);
+  roomList = Object.entries(rooms).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
+  for (const [, l] of roomList) l.sort((x, y) => x.id.localeCompare(y.id));
+  const sig = JSON.stringify(roomList.map(([r, l]) => [r, l.map(a => a.id)]));
+
+  // Rebuild walls only when people move rooms; otherwise touch just the desks that changed,
+  // so a click or an animation elsewhere on the floor is never interrupted.
+  if (sig !== layoutSig) {
+    layoutSig = sig; deskCache = {}; execCache = '';
+    floor.innerHTML = `<div class="plan"><section class="room lead" id="exec"></section>${roomList.map(([room, list], i) =>
+      `<section class="room${list.length >= 3 ? ' wide' : ''}"><div class="plate" data-plate="${i}"></div><div class="desks">${
+        list.map(a => `<span data-slot="${esc(a.id)}"></span>`).join('')}</div></section>`).join('')}</div>`
+      + (agents.length ? '' : '<div class="empty">No agents yet. Start Claude Code (or an agent in Herdr) and it gets a desk here.</div>');
+  }
+  const ex = execHtml();
+  if (ex !== execCache) { execCache = ex; $('exec').innerHTML = ex; }
+  roomList.forEach(([room, list], i) => {
+    const el = floor.querySelector(`[data-plate="${i}"]`), html = plateHtml(room, list);
+    if (el && el.innerHTML !== html) el.innerHTML = html;
+    for (const a of list) {
+      const key = JSON.stringify(a) + (a.id === selected) + names[a.id]; // not the "since" text, that ticks on its own
+      if (deskCache[a.id] === key) continue;
+      deskCache[a.id] = key;
+      const slot = floor.querySelector(`[data-slot="${CSS.escape(a.id)}"]`);
+      if (slot) slot.innerHTML = deskHtml(a, room);
+    }
+  });
+  if (selected) fillDrawer();
+}
+
+// ---- drawer -------------------------------------------------------------
+const api = (id, act, body = {}) => fetch(`/api/${encodeURIComponent(id)}/${act}`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+}).then(r => r.json()).catch(e => ({ ok: false, out: String(e) }));
+
+let screenTimer;
+function openDrawer(id) {
+  if (!byId[id]) return;
+  selected = id;
+  $('note').textContent = '';
+  $('screen').textContent = 'Loading the terminal…';
+  $('drawer').classList.add('open');
+  deskCache = {}; execCache = ''; render();
+  clearInterval(screenTimer);
+  loadScreen(true);
+  screenTimer = setInterval(() => !document.hidden && loadScreen(false), 2500);
+}
+function closeDrawer() {
+  selected = null; clearInterval(screenTimer);
+  $('drawer').classList.remove('open');
+  deskCache = {}; execCache = ''; render();
+}
+async function loadScreen(first) {
+  const id = selected; if (!id) return;
+  const r = await api(id, 'screen');
+  if (id !== selected) return;
+  const pre = $('screen'), atBottom = first || pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+  pre.textContent = r.out || 'The terminal is empty.';
+  if (atBottom) pre.scrollTop = pre.scrollHeight;
+}
+function fillDrawer() {
+  const a = byId[selected];
+  if (!a) { $('note').textContent = 'This agent has left the office.'; return; }
+  const p = person(a);
+  $('dFace').innerHTML = deskSvg(a.state, p, { tie: a.role === 'cto' });
+  $('dFace').className = a.state;
+  $('dName').textContent = p.name;
+  $('dBadge').textContent = LABEL[a.state] || a.state;
+  $('dBadge').style.background = COLORS[a.state] || 'var(--idle)';
+  $('dFacts').innerHTML = [roleOf(a), a.repo, a.id, a.since ? `${ago(a.since)} in this state` : '']
+    .filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('');
+  $('dTask').textContent = a.title || 'No task yet';
+  $('dMsg').textContent = a.msg;
+  $('dCwd').textContent = a.cwd;
+  $('dRoleSel').value = a.role === 'cto' ? 'cto' : '';
+  $('drawer').classList.toggle('view', !a.ctl); // hook sessions: no terminal to drive
+}
+
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-id]');
+  if (d) return openDrawer(d.dataset.id);
+  const b = e.target.closest('[data-act]');
+  if (b && selected) return act(b.dataset.act);
+});
+$('dClose').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && selected && document.activeElement !== $('dText')) closeDrawer(); });
+$('dText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) act('send'); });
+$('dRoleSel').onchange = async e => {
+  const r = await api(selected, 'role', { role: e.target.value });
+  $('note').textContent = r.ok ? (e.target.value ? `${names[selected]} is now CTO.` : `${names[selected]} is back on staff.`) : `Role change failed: ${r.out}`;
+};
+
+async function act(kind) {
+  const id = selected, name = names[id];
+  const note = $('note');
+  if (kind === 'show') { note.textContent = 'Opening in Herdr…'; const r = await api(id, 'show'); note.textContent = r.ok ? `Herdr is showing ${name}'s tab.` : `Could not open in Herdr: ${r.out}`; return; }
+  if (kind === 'stop') {
+    note.textContent = `Stopping ${name}…`;
+    const r = await api(id, 'stop'); let o = {}; try { o = JSON.parse(r.out); } catch {}
+    note.textContent = r.ok ? `Stopped ${name} (pressed ${o.key || 'the stop key'}). Resume sends "continue".` : `Stop failed: ${(o.error && o.error.message) || r.out}`;
+    loadScreen(false); return;
+  }
+  const text = kind === 'resume' ? 'continue' : $('dText').value.trim();
+  if (!text) { note.textContent = 'Type a message first.'; return; }
+  const r = await api(id, 'send', { text });
+  if (r.ok && kind === 'send') $('dText').value = '';
+  note.textContent = r.ok ? `Sent to ${name}: "${text.slice(0, 80)}"` : `Send failed: ${r.out}`;
+  setTimeout(() => loadScreen(false), 800);
+}
+
+// ---- live feed ------------------------------------------------------------
+const es = new EventSource('/events');
+es.onmessage = e => {
+  agents = JSON.parse(e.data);
+  byId = Object.fromEntries(agents.map(a => [a.id, a]));
+  assignNames();
+  $('conn').textContent = 'Live'; $('conn').className = 'live';
+  render();
+};
+es.onerror = () => { $('conn').textContent = 'Reconnecting'; $('conn').className = ''; };
+setInterval(() => document.querySelectorAll('[data-since]').forEach(el => { el.textContent = ago(+el.dataset.since); }), 15000);
+</script>
+</body>
+</html>
