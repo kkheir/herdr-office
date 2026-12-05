@@ -36,6 +36,19 @@ Sessions you start after this get a desk. Each project folder is a room. Click a
 For Claude Code sessions the office is view only. Stop, Resume and messaging need Herdr, which can type into the terminal.
 If the office isn't running, the hooks fail quietly and Claude Code carries on as normal.
 
+## Subagents
+
+When an agent starts subagents (the Agent / Task tool), they sit in a small dashed "team" office under its desk,
+each with its type, its task and what it is doing right now. Click one to read its own conversation.
+Finished subagents stay for 10 minutes. This needs no setup: they are read from the `subagents` folder
+Claude Code keeps next to each session transcript.
+
+## Running and finished
+
+The **Running and finished** tab lists everyone working right now, subagents included, and a card for each agent
+that finished since you last looked. Opening an agent marks it as read; if it works and finishes again, it comes back.
+Read state is kept in your browser.
+
 ## Herdr
 
 If `hc` (herdr-core) is installed, its agents show up automatically. You can open, stop, resume and message them from the drawer.

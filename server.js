@@ -30,7 +30,8 @@ const view = () => [...terms.values()]
     since: t.status_ms,
     ctl: true, // herdr can focus, stop and type into it
   }))
-  .concat([...sessions.values()].map(({ transcript, last, ...s }) => s));
+  .concat([...sessions.values()].map(({ transcript, last, ...s }) => s))
+  .map(a => ({ ...a, subs: subTree[a.id] || [] }));
 
 let pushTimer;
 const push = () => {
@@ -99,27 +100,107 @@ setInterval(() => {
   push();
 }, 600e3);
 
-// The drawer's "screen" for a hook session: its transcript tail, read only from ~/.claude/projects.
-const PROJECTS = path.join(os.homedir(), '.claude', 'projects').toLowerCase();
-async function transcriptTail(file) {
-  if (!file || !file.endsWith('.jsonl') || !path.resolve(file).toLowerCase().startsWith(PROJECTS))
-    return { ok: false, out: 'No transcript yet.' };
+// ---- transcripts (Claude Code writes them under ~/.claude/projects) ---------------
+const CLAUDE = path.join(os.homedir(), '.claude');
+const PROJECTS = path.join(CLAUDE, 'projects').toLowerCase();
+
+// Message parts of the last `bytes` of a transcript: [{who, part}], oldest first.
+async function tailParts(file, bytes) {
   const fh = await fs.promises.open(file, 'r');
   try {
-    const { size } = await fh.stat(), len = Math.min(size, 256 << 10);
+    const { size } = await fh.stat(), len = Math.min(size, bytes);
     const { buffer } = await fh.read(Buffer.alloc(len), 0, len, size - len);
     const out = [];
     for (const line of buffer.toString('utf8').split('\n')) {
       let o; try { o = JSON.parse(line); } catch { continue; }
-      const c = !o.isMeta && o.message && o.message.content;
-      for (const p of typeof c === 'string' ? [{ type: 'text', text: c }] : Array.isArray(c) ? c : []) {
-        if (p.type === 'text' && p.text.trim() && !p.text.startsWith('<')) out.push(`${o.type === 'user' ? 'You' : 'Claude'}: ${p.text.trim()}`);
-        else if (p.type === 'tool_use') out.push(`  > ${p.name} ${toolHint(p.input)}`);
-      }
+      const c = !o.isMeta && (o.type === 'user' || o.type === 'assistant') && o.message && o.message.content;
+      for (const part of typeof c === 'string' ? [{ type: 'text', text: c }] : Array.isArray(c) ? c : []) out.push({ who: o.type, part });
     }
-    return { ok: true, out: out.slice(-60).join('\n\n') };
+    return out;
   } finally { fh.close(); }
 }
+
+// The drawer's "screen" for a hook session or subagent, read only from ~/.claude/projects.
+async function transcriptTail(file) {
+  if (!file || !file.endsWith('.jsonl') || !path.resolve(file).toLowerCase().startsWith(PROJECTS))
+    return { ok: false, out: 'No transcript yet.' };
+  const out = [];
+  for (const { who, part: p } of await tailParts(file, 256 << 10)) {
+    if (p.type === 'text' && p.text.trim() && !p.text.startsWith('<')) out.push(`${who === 'user' ? 'You' : 'Claude'}: ${p.text.trim()}`);
+    else if (p.type === 'tool_use') out.push(`  > ${p.name} ${toolHint(p.input)}`);
+  }
+  return { ok: true, out: out.slice(-60).join('\n\n') };
+}
+
+// ---- subagents: <session dir>/subagents/agent-<id>.meta.json (+ .jsonl) -----------
+// A desk's session dir comes from its hook transcript_path, or for a herdr terminal from
+// ~/.claude/sessions/<claude pid>.json plus the process tree (claude.exe → … → terminal pid).
+const slug = cwd => cwd.replace(/[^a-zA-Z0-9]/g, '-');
+const pidOwner = {}; // claude pid -> terminal address, or null when it isn't under one
+let subTree = {}, subFiles = new Map(); // desk id -> [subagent rows]; subagent id -> its transcript
+
+async function parents() {
+  const r = process.platform === 'win32'
+    ? await run('powershell', ['-NoProfile', '-c', 'Get-CimInstance Win32_Process | % { "$($_.ProcessId) $($_.ParentProcessId)" }'], 30000)
+    : await run('ps', ['-A', '-o', 'pid=,ppid=']);
+  return new Map(r.out.split('\n').map(l => l.trim().split(/\s+/).map(Number)));
+}
+
+async function sessionDirs() {
+  const dirs = [...sessions.values()].filter(s => s.transcript).map(s => [s.id, s.transcript.replace(/\.jsonl$/, '')]);
+  const termByPid = new Map([...terms.values()].filter(t => t.state === 'live').map(t => [t.pid, t.address]));
+  if (!termByPid.size) return dirs;
+  const files = await fs.promises.readdir(path.join(CLAUDE, 'sessions')).catch(() => []);
+  const live = [];
+  for (const f of files.filter(f => f.endsWith('.json'))) {
+    try { live.push(JSON.parse(await fs.promises.readFile(path.join(CLAUDE, 'sessions', f), 'utf8'))); } catch {}
+  }
+  if (live.some(s => !(s.pid in pidOwner))) { // a new claude process: map it once
+    const pp = await parents();
+    for (const s of live) if (!(s.pid in pidOwner)) {
+      let p = s.pid;
+      for (let i = 0; i < 12 && p && !termByPid.has(p); i++) p = pp.get(p);
+      pidOwner[s.pid] = termByPid.get(p) || null;
+    }
+  }
+  for (const s of live) if (pidOwner[s.pid] && s.sessionId && s.cwd)
+    dirs.push([pidOwner[s.pid], path.join(CLAUDE, 'projects', slug(s.cwd), s.sessionId)]);
+  return dirs;
+}
+
+const SHOW_FINISHED = 10 * 60e3, STALE = 30 * 60e3;
+async function scanSubs() {
+  const tree = {}, files = new Map(), now = Date.now();
+  for (const [owner, dir] of await sessionDirs()) {
+    const sub = path.join(dir, 'subagents');
+    for (const f of (await fs.promises.readdir(sub).catch(() => [])).filter(f => f.endsWith('.meta.json'))) {
+      try {
+        const meta = JSON.parse(await fs.promises.readFile(path.join(sub, f), 'utf8'));
+        const agentId = f.slice(6, -10), log = path.join(sub, `agent-${agentId}.jsonl`);
+        const st = await fs.promises.stat(log).catch(() => null);
+        const age = now - (st ? st.mtimeMs : 0);
+        if (meta.finished ? age > SHOW_FINISHED : age > STALE) continue; // long done, or its session died mid-run
+        let msg = '';
+        if (!meta.finished && st) {
+          const tools = (await tailParts(log, 256 << 10)).filter(x => x.part.type === 'tool_use');
+          const t = tools[tools.length - 1];
+          if (t) msg = oneLine(`${t.part.name} ${toolHint(t.part.input)}`);
+        }
+        const id = owner + 's' + agentId.replace(/[^0-9a-z]/gi, '').slice(0, 10).toLowerCase();
+        (tree[owner] ||= []).push({
+          id, parent: owner, kind: meta.agentType || 'agent', depth: meta.spawnDepth || 1,
+          state: meta.finished ? 'finished' : 'working', title: oneLine(meta.description), msg,
+          since: meta.finished ? (st && st.mtimeMs) : (st && st.birthtimeMs),
+        });
+        files.set(id, log);
+      } catch {}
+    }
+  }
+  for (const l of Object.values(tree)) l.sort((a, b) => (a.since || 0) - (b.since || 0));
+  subFiles = files;
+  if (JSON.stringify(tree) !== JSON.stringify(subTree)) { subTree = tree; push(); }
+}
+(function loop() { scanSubs().catch(() => {}).finally(() => setTimeout(loop, 3000)); })();
 
 // ---- agent controls: argv arrays (no shell), on an agent we already know --------
 const ROLES = new Set(['cto', '']); // CEO is always you
@@ -177,8 +258,9 @@ http.createServer((req, res) => {
   const hook = req.url === '/hook';
   const m = hook ? [] : req.url.match(/^\/api\/([a-z][0-9a-z]+)\/(\w+)$/);
   if (m) {
-    const t = hook || terms.get(m[1]) || sessions.get(m[1]);
-    const act = hook ? (_, h) => onHook(h) : (terms.has(m[1]) ? actions : hookActions)[m[2]];
+    const t = hook || terms.get(m[1]) || sessions.get(m[1]) || (subFiles.has(m[1]) && { transcript: subFiles.get(m[1]) });
+    const act = hook ? (_, h) => onHook(h)
+      : terms.has(m[1]) ? actions[m[2]] : sessions.has(m[1]) ? hookActions[m[2]] : m[2] === 'screen' && hookActions.screen;
     if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) return json(405, { ok: false, out: 'POST json only' });
     if (!t || !act) return json(404, { ok: false, out: 'unknown agent or action' });
     let body = '';

@@ -65,6 +65,24 @@
   .task { font-size: 13.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+  /* sub-office: an agent's subagents sit in a small dashed room under its desk */
+  .slot { display: flex; flex-direction: column; width: 320px; }
+  .team { margin: 0 6px 8px 14px; padding: 6px 8px 8px; border: 1.5px dashed var(--soft); border-radius: 10px; }
+  .team-h { display: flex; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 2px 4px; }
+  .team-h span { font-weight: 400; margin-left: auto; }
+  .mates { display: grid; gap: 2px; }
+  .mate { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 84px 1fr; gap: 8px;
+    align-items: center; padding: 4px; border-radius: 8px; min-width: 0; }
+  .mate:hover { background: var(--hover); }
+  .mate.sel { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .mate:focus-visible { outline: 2px solid var(--done); outline-offset: 0; }
+  .mate svg { display: block; width: 100%; height: auto; }
+  .mate .txt { min-width: 0; }
+  .mate b { font-size: 14px; font-weight: 600; }
+  .mate .kind { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mate .task { font-size: 12.5px; -webkit-line-clamp: 2; }
+  #drawer.sub label.role { display: none; }
+
   /* leadership */
   .office { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; padding: 12px 16px; min-width: 0; }
   .office + .office { border-left: 1px solid var(--soft); }
@@ -125,12 +143,53 @@
   .steam { animation: steam 2s infinite; }
   @keyframes steam { 0% { opacity: 0; transform: translateY(2px); } 50% { opacity: .7; } 100% { opacity: 0; transform: translateY(-6px); } }
 
+  /* page tabs */
+  .tabs { display: flex; gap: 4px; }
+  .tabs a { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 8px; color: var(--muted);
+    text-decoration: none; font-weight: 600; }
+  .tabs a:hover { background: var(--hover); color: var(--ink); }
+  .tabs a.on { background: var(--ink); color: var(--panel); }
+  .tabs .n { background: var(--done); color: #fff; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; font-variant-numeric: tabular-nums; }
+  .tabs .n:empty { display: none; }
+
+  /* running & finished page */
+  #boardPage { display: none; padding: 0 24px 40px; }
+  body.board #boardPage { display: block; }
+  body.board #floor { display: none; }
+  .sect { border-top: 2px solid var(--wall); padding: 14px 0 24px; }
+  .sh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .sh h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .sh .cnt { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sh .btn { margin-left: auto; padding: 6px 12px; }
+  .none { color: var(--muted); margin: 4px 0; }
+  .face svg { display: block; width: 100%; height: auto; }
+  .nm { min-width: 0; }
+  .nm b { font-weight: 600; font-size: 15px; margin-right: 8px; }
+  .nm small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nm .state { font-size: 13px; }
+  .cards { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 260px; display: grid; grid-template-columns: 76px 1fr;
+    gap: 6px 10px; align-items: center; padding: 10px 12px; background: var(--panel); border: 1.5px solid var(--soft); border-radius: 12px; }
+  .card:hover { border-color: var(--ink); }
+  .card:focus-visible, .line:focus-visible { outline: 2px solid var(--done); outline-offset: 0; }
+  .card .tk { grid-column: 1 / -1; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .line { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 64px minmax(0, 220px) minmax(0, 1fr) minmax(0, 1fr) 44px;
+    gap: 14px; align-items: center; padding: 4px 10px; border-bottom: 1px solid var(--soft); }
+  .line:hover, .line.sel { background: var(--hover); }
+  .line .tk { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line .ms { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .line .since { color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
   @media (max-width: 720px) {
+    #boardPage { padding-left: 16px; padding-right: 16px; } .card { width: 100%; }
+    .line { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 2px 10px; }
+    .line .face { grid-row: 1 / 3; } .line .since { grid-column: 3; grid-row: 1; }
+    .line .tk { grid-column: 2 / -1; grid-row: 2; } .line .ms { display: none; }
     header, #floor { padding-left: 16px; padding-right: 16px; }
     .room, .room.lead { grid-template-columns: 1fr; }
     .plate { border-right: 0; border-bottom: 1px solid var(--soft); }
     .office + .office { border-left: 0; border-top: 1px solid var(--soft); }
-    .desk { width: 100%; }
+    .desk, .slot { width: 100%; }
     .inbox button { grid-template-columns: 14px 64px 1fr; } .inbox .r { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -139,10 +198,12 @@
 <body>
 <header>
   <h1>Agent HQ</h1>
+  <nav class="tabs"><a href="#" id="tabOffice">Office</a><a href="#board" id="tabBoard">Running and finished <span class="n" id="unreadN"></span></a></nav>
   <div class="legend" id="stats"></div>
   <div id="conn">Connecting</div>
 </header>
 <main id="floor"><div class="empty">Waiting for agents…</div></main>
+<main id="boardPage"></main>
 
 <aside id="drawer" aria-label="Agent details">
   <div class="dh">
@@ -173,8 +234,8 @@
 </aside>
 
 <script>
-const COLORS = { working: 'var(--work)', done: 'var(--done)', idle: 'var(--idle)', error: 'var(--error)' };
-const LABEL = { working: 'Working', done: 'Needs you', idle: 'Idle', error: 'Error' };
+const COLORS = { working: 'var(--work)', done: 'var(--done)', idle: 'var(--idle)', error: 'var(--error)', finished: 'var(--done)' };
+const LABEL = { working: 'Working', done: 'Needs you', idle: 'Idle', error: 'Error', finished: 'Finished' };
 const NAMES = ['Maya','Omar','Lena','Karim','Sofia','Rami','Nadia','Jad','Elena','Hadi','Yara','Leo','Rana','Samir',
   'Zoe','Tarek','Lina','Adam','Mira','Fadi','Nour','Ziad','Clara','Bilal','Ines','Hugo','Dana','Rayan','Aya','Theo'];
 const SKIN = ['#f2d0b1','#e0ac84','#c68a5e','#9c6640','#6f4529','#f6dcc6'];
@@ -189,11 +250,12 @@ const $ = id => document.getElementById(id);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 let agents = [], byId = {}, names = {}, selected = null;
+const everyone = () => agents.flatMap(a => [a, ...(a.subs || [])]); // desks plus their subagents
 
 // Unique names; older terminals keep theirs when new ones arrive.
 function assignNames() {
   const taken = new Set();
-  for (const a of [...agents].sort((x, y) => x.id.localeCompare(y.id))) {
+  for (const a of everyone().sort((x, y) => x.id.localeCompare(y.id))) {
     let i = hash(a.id + a.repo) % NAMES.length, n = NAMES[i];
     for (let k = 1; taken.has(n); k++) n = k < NAMES.length ? NAMES[(i + k) % NAMES.length] : `${NAMES[i]} ${k}`;
     taken.add(names[a.id] = n);
@@ -215,6 +277,7 @@ function hairPath(style) {
 }
 
 function deskSvg(s, p, { tie = false } = {}) {
+  if (s === 'finished') s = 'done'; // a subagent that handed its work back
   const awake = s !== 'idle';
   const mouth = s === 'error' ? 'M75 57 Q80 53 85 57' : s === 'done' ? 'M74 54 Q80 60 86 54' : 'M76 55 Q80 57 84 55';
   const eyes = awake
@@ -273,6 +336,19 @@ function deskHtml(a, room) {
   </button>`;
 }
 
+function teamHtml(a) {
+  if (!a.subs || !a.subs.length) return '';
+  const busy = a.subs.filter(s => s.state === 'working').length;
+  return `<div class="team"><div class="team-h">${esc(names[a.id])}'s team<span>${busy ? `${busy} working` : 'all finished'}</span></div>
+    <div class="mates">${a.subs.map(s => `<button class="mate ${esc(s.state)}${s.id === selected ? ' sel' : ''}" data-id="${esc(s.id)}"
+        title="${esc(`${s.title}
+${s.msg}`.trim())}">${deskSvg(s.state, person(s))}
+      <div class="txt"><b>${esc(names[s.id])}</b>
+        <div class="kind" style="color:${COLORS[s.state] || 'var(--idle)'}">${esc(s.kind)}${s.depth > 1 ? ', nested' : ''}</div>
+        <div class="task">${esc(s.title || 'No task yet')}</div></div>
+    </button>`).join('')}</div></div>`;
+}
+
 function execHtml() {
   const waiting = agents.filter(a => a.state === 'done' || a.state === 'error');
   const working = agents.filter(a => a.state === 'working').length;
@@ -283,7 +359,7 @@ function execHtml() {
     ? `<button class="who ${esc(cto.state)}" data-id="${esc(cto.id)}" aria-label="Open ${esc(names[cto.id])}">${deskSvg(cto.state, person(cto), { tie: true })}</button>
        <div><h3>${esc(names[cto.id])} ${pill(cto)}</h3>
          <div class="meta">CTO, ${esc(ROLE[cto.agent] || cto.agent)} in ${esc(cto.repo)}</div>
-         <div class="dtask">${esc(cto.title || 'No task yet')}</div><div class="dmsg">${esc(cto.msg)}</div></div>`
+         <div class="dtask">${esc(cto.title || 'No task yet')}</div><div class="dmsg">${esc(cto.msg)}</div>${teamHtml(cto)}</div>`
     : `<div class="who">${deskSvg('idle', { skin: '#d5d9de', hair: '#c3c8ce', shirt: '#b7bdc4', style: 0 })}</div>
        <div><h3>CTO chair is empty</h3><div class="meta">Open any agent and set its role to CTO.</div></div>`;
   return `<div class="plate"><h2>Leadership</h2><p>CEO and CTO</p></div>
@@ -301,13 +377,69 @@ function execHtml() {
 const plateHtml = (room, list) => `<h2>${esc(room)}</h2><p>${plural(list.length, 'agent')}</p>
   <div class="mini">${list.map(a => `<i class="dot" title="${esc(names[a.id])}" style="background:${COLORS[a.state] || 'var(--idle)'}"></i>`).join('')}</div>`;
 
-let layoutSig = '', deskCache = {}, execCache = '', roomList = [];
+// ---- read state: a finished agent stays "unread" until you open it ---------
+// Keyed by the time it finished, so an agent that works again and finishes again is new again.
+const FIN = new Set(['done', 'error', 'finished']);
+let seen = {};
+try { seen = JSON.parse(localStorage.getItem('hq.seen')) || {}; } catch {}
+const unread = a => FIN.has(a.state) && seen[a.id] !== (a.since || 0);
+function markRead(list) {
+  const fresh = list.filter(unread);
+  if (!fresh.length) return;
+  for (const a of fresh) seen[a.id] = a.since || 0;
+  seen = Object.fromEntries(Object.entries(seen).filter(([id]) => byId[id])); // forget agents that left
+  try { localStorage.setItem('hq.seen', JSON.stringify(seen)); } catch {}
+}
+
+const repoOf = a => a.repo || (byId[a.parent] || {}).repo || '';
+const whoOf = a => a.parent ? `${a.kind} subagent of ${names[a.parent]}` : roleOf(a);
+const stateHtml = a => `<span class="state" style="color:${COLORS[a.state] || 'var(--idle)'}">${esc(LABEL[a.state] || a.state)}</span>`;
+
+function boardHtml() {
+  const all = everyone();
+  const fresh = all.filter(unread).sort((x, y) => (y.since || 0) - (x.since || 0));
+  const busy = all.filter(a => a.state === 'working').sort((x, y) => (x.since || 0) - (y.since || 0));
+  const sel = a => a.id === selected ? ' sel' : '';
+  return `<section class="sect"><div class="sh"><h2>Running now</h2><span class="cnt">${busy.length}</span></div>
+    <div class="lines">${busy.map(a => `<button class="line${sel(a)}" data-id="${esc(a.id)}">
+        <span class="face">${deskSvg(a.state, person(a))}</span>
+        <span class="nm"><b>${esc(names[a.id])}</b><small>${esc(whoOf(a))}</small><small>${esc(repoOf(a))}</small></span>
+        <span class="tk">${esc(a.title || 'No task yet')}</span><span class="ms">${esc(a.msg || '')}</span>
+        <span class="since" data-since="${a.since || ''}">${ago(a.since)}</span></button>`).join('')
+      || '<p class="none">Nobody is working right now.</p>'}</div></section>
+  <section class="sect"><div class="sh"><h2>Finished, not checked</h2><span class="cnt">${fresh.length}</span>
+      ${fresh.length ? '<button class="btn" data-readall>Mark all as read</button>' : ''}</div>
+    <div class="cards">${fresh.map(a => `<button class="card${sel(a)}" data-id="${esc(a.id)}">
+        <span class="face">${deskSvg(a.state, person(a))}</span>
+        <span class="nm"><b>${esc(names[a.id])}</b>${stateHtml(a)}<small>${esc(whoOf(a))}</small>
+          <small>${esc(repoOf(a))}, <span data-since="${a.since || ''}">${ago(a.since)}</span> ago</small></span>
+        <span class="tk">${esc(a.title || a.msg || 'No task')}</span></button>`).join('')
+      || '<p class="none">Nothing new. Agents land here when they finish, until you open them.</p>'}</div></section>`;
+}
+
+const onBoard = () => location.hash === '#board';
+function applyPage() {
+  document.body.classList.toggle('board', onBoard());
+  $('tabBoard').classList.toggle('on', onBoard());
+  $('tabOffice').classList.toggle('on', !onBoard());
+  if (Object.keys(byId).length) render(); // before the first update there is nothing to draw
+}
+window.addEventListener('hashchange', applyPage);
+
+let layoutSig = '', deskCache = {}, execCache = '', boardCache = '', roomList = [];
 function render() {
+  const n = everyone().filter(unread).length;
+  $('unreadN').textContent = n || '';
+  document.title = n ? `(${n}) Agent HQ` : 'Agent HQ';
+  const bh = boardHtml();
+  if (bh !== boardCache) { boardCache = bh; $("boardPage").innerHTML = bh; }
+
   const counts = {};
   for (const a of agents) counts[a.state] = (counts[a.state] || 0) + 1;
   $('stats').innerHTML = [['working', 'working'], ['done', 'need you'], ['idle', 'idle'], ['error', 'error']].filter(([k]) => counts[k])
     .map(([k, w]) => `<span><i class="dot" style="background:${COLORS[k]}"></i><b>${counts[k]}</b> ${w}</span>`).join('')
-    + `<span><b>${agents.length}</b> agents</span>`;
+    + `<span><b>${agents.length}</b> agents</span>`
+    + ((n => n ? `<span><b>${n}</b> ${n === 1 ? "subagent" : "subagents"} working</span>` : '')(everyone().filter(a => a.parent && a.state === 'working').length));
 
   const floor = $('floor');
   const staff = agents.filter(a => a.role !== 'cto');
@@ -323,7 +455,7 @@ function render() {
     layoutSig = sig; deskCache = {}; execCache = '';
     floor.innerHTML = `<div class="plan"><section class="room lead" id="exec"></section>${roomList.map(([room, list], i) =>
       `<section class="room${list.length >= 3 ? ' wide' : ''}"><div class="plate" data-plate="${i}"></div><div class="desks">${
-        list.map(a => `<span data-slot="${esc(a.id)}"></span>`).join('')}</div></section>`).join('')}</div>`
+        list.map(a => `<div class="slot" data-slot="${esc(a.id)}"></div>`).join('')}</div></section>`).join('')}</div>`
       + (agents.length ? '' : '<div class="empty">No agents yet. Start Claude Code (or an agent in Herdr) and it gets a desk here.</div>');
   }
   const ex = execHtml();
@@ -332,11 +464,11 @@ function render() {
     const el = floor.querySelector(`[data-plate="${i}"]`), html = plateHtml(room, list);
     if (el && el.innerHTML !== html) el.innerHTML = html;
     for (const a of list) {
-      const key = JSON.stringify(a) + (a.id === selected) + names[a.id]; // not the "since" text, that ticks on its own
+      const key = JSON.stringify(a) + selected + names[a.id]; // not the "since" text, that ticks on its own
       if (deskCache[a.id] === key) continue;
       deskCache[a.id] = key;
       const slot = floor.querySelector(`[data-slot="${CSS.escape(a.id)}"]`);
-      if (slot) slot.innerHTML = deskHtml(a, room);
+      if (slot) slot.innerHTML = deskHtml(a, room) + teamHtml(a);
     }
   });
   if (selected) fillDrawer();
@@ -351,6 +483,7 @@ let screenTimer;
 function openDrawer(id) {
   if (!byId[id]) return;
   selected = id;
+  markRead([byId[id]]);
   $('note').textContent = '';
   $('screen').textContent = 'Loading the terminal…';
   $('drawer').classList.add('open');
@@ -381,16 +514,19 @@ function fillDrawer() {
   $('dName').textContent = p.name;
   $('dBadge').textContent = LABEL[a.state] || a.state;
   $('dBadge').style.background = COLORS[a.state] || 'var(--idle)';
-  $('dFacts').innerHTML = [roleOf(a), a.repo, a.id, a.since ? `${ago(a.since)} in this state` : '']
+  const facts = a.parent ? [`${a.kind} subagent`, `reports to ${names[a.parent]}`] : [roleOf(a), a.repo, a.id];
+  $('dFacts').innerHTML = [...facts, a.since ? `${ago(a.since)} in this state` : '']
     .filter(Boolean).map(f => `<span>${esc(f)}</span>`).join('');
   $('dTask').textContent = a.title || 'No task yet';
   $('dMsg').textContent = a.msg;
-  $('dCwd').textContent = a.cwd;
+  $('dCwd').textContent = a.cwd || '';
+  $('drawer').classList.toggle('sub', !!a.parent);
   $('dRoleSel').value = a.role === 'cto' ? 'cto' : '';
   $('drawer').classList.toggle('view', !a.ctl); // hook sessions: no terminal to drive
 }
 
 document.addEventListener('click', e => {
+  if (e.target.closest('[data-readall]')) { markRead(everyone()); return render(); }
   const d = e.target.closest('[data-id]');
   if (d) return openDrawer(d.dataset.id);
   const b = e.target.closest('[data-act]');
@@ -426,11 +562,13 @@ async function act(kind) {
 const es = new EventSource('/events');
 es.onmessage = e => {
   agents = JSON.parse(e.data);
-  byId = Object.fromEntries(agents.map(a => [a.id, a]));
+  byId = Object.fromEntries(everyone().map(a => [a.id, a]));
   assignNames();
+  if (selected && byId[selected]) markRead([byId[selected]]); // finished while you were watching it
   $('conn').textContent = 'Live'; $('conn').className = 'live';
   render();
 };
+applyPage();
 es.onerror = () => { $('conn').textContent = 'Reconnecting'; $('conn').className = ''; };
 setInterval(() => document.querySelectorAll('[data-since]').forEach(el => { el.textContent = ago(+el.dataset.since); }), 15000);
 </script>
